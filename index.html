@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e1120" />
+  <meta name="author" content="Chandan Kushwaha" />
+  <title>Daily Run: Endless Journey — 28 Indian States 3D Runner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css?v=anime3" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="game-root">
+    <!-- 3D WebGL Canvas Mount -->
+    <canvas id="game-canvas" aria-label="Daily Run Endless Journey 3D canvas"></canvas>
+
+    <!-- Speed lines overlay during Vehicle Boost -->
+    <div id="speed-lines" class="hidden" aria-hidden="true"></div>
+
+    <!-- Subtle screen flash on shield break / crash / combination / pickup -->
+    <div id="screen-flash" aria-hidden="true"></div>
+
+    <!-- Active Gameplay HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <!-- Active State / Zone Pill -->
+        <div id="zone-pill" class="glass-pill zone-pill">
+          <span id="zone-dot" class="zone-dot"></span>
+          <div class="zone-pill-text">
+            <span class="micro-label" id="hud-state-sub">RAJASTHAN</span>
+            <span id="zone-name">Hawa Mahal (Jaipur)</span>
+          </div>
+        </div>
+
+        <!-- Score / Distance / Coins -->
+        <div class="hud-stats">
+          <div class="glass-pill stat-pill">
+            <span class="micro-label">SCORE</span>
+            <span id="hud-score" class="stat-val">0</span>
+          </div>
+          <div class="glass-pill stat-pill">
+            <span class="micro-label">DIST</span>
+            <span id="hud-distance" class="stat-val">0m</span>
+          </div>
+          <div class="glass-pill stat-pill coin-pill">
+            <span class="coin-icon">₹</span>
+            <span id="hud-coins" class="stat-val">0</span>
+          </div>
+        </div>
+
+        <!-- Quick Controls -->
+        <div class="hud-actions">
+          <button id="btn-time" class="icon-btn time-btn" type="button" title="Day/Night Cycle (T)" aria-label="Toggle Day Night Mode">🌗</button>
+          <button id="btn-mute" class="icon-btn" type="button" title="Toggle Sound (M)" aria-label="Toggle Sound">🔊</button>
+          <button id="btn-pause" class="icon-btn" type="button" title="Pause (P)" aria-label="Pause Game">⏸</button>
+        </div>
+      </div>
+
+      <!-- Active Power-up / Vehicle Bars -->
+      <div id="powerup-hud" class="powerup-hud">
+        <div id="pu-bike" class="pu-chip hidden" data-pu="bike">
+          <span id="pu-bike-icon" class="pu-icon">🏍</span>
+          <div class="pu-info">
+            <span id="pu-bike-title" class="pu-title">BULLET BOOST 2.5x</span>
+            <div class="pu-bar-bg"><div id="pu-bike-bar" class="pu-bar-fill bike-fill"></div></div>
+          </div>
+          <span id="pu-bike-time" class="pu-time">8.0s</span>
+        </div>
+
+        <div id="pu-magnet" class="pu-chip hidden" data-pu="magnet">
+          <span class="pu-icon">🧲</span>
+          <div class="pu-info">
+            <span class="pu-title">COIN MAGNET</span>
+            <div class="pu-bar-bg"><div id="pu-magnet-bar" class="pu-bar-fill magnet-fill"></div></div>
+          </div>
+          <span id="pu-magnet-time" class="pu-time">10.0s</span>
+        </div>
+
+        <div id="pu-shield" class="pu-chip hidden" data-pu="shield">
+          <span class="pu-icon">🛡</span>
+          <div class="pu-info">
+            <span class="pu-title">LOTUS SHIELD</span>
+            <span class="pu-sub">1 CRASH BLOCKED</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Compact Top State Change Pill (small & unobtrusive so gameplay stays 100% clear!) -->
+      <div id="zone-banner" class="zone-banner mini-state-banner hidden" aria-live="polite">
+        <span class="mini-dot"></span>
+        <span id="zone-banner-title">Rajasthan</span>
+        <span class="mini-sep">•</span>
+        <span id="zone-banner-sub">Hawa Mahal</span>
+      </div>
+
+      <!-- Floating Event Feedback -->
+      <div id="toast-layer" aria-hidden="true"></div>
+
+      <!-- Bottom-Right Ability Stack: Hero Power [E] + Bike [B] + Car [C] -->
+      <div class="ability-stack">
+        <button id="btn-combo" class="bike-ability-btn combo-ability-btn" type="button" title="Hero Special Power (E)" aria-label="Activate Hero Special Power">
+          <span id="combo-btn-icon" class="bike-btn-icon">⚡</span>
+          <span class="bike-btn-text">
+            <span id="combo-btn-label" class="bike-btn-label">POWER</span>
+            <span id="combo-btn-state" class="bike-btn-state">READY [E]</span>
+          </span>
+          <span class="bike-btn-bar-bg"><span id="combo-btn-bar" class="bike-btn-bar-fill combo-fill"></span></span>
+        </button>
+
+        <button id="btn-bike" class="bike-ability-btn" type="button" title="Bullet Motorcycle Boost (B)" aria-label="Activate Bullet Motorcycle Boost">
+          <span class="bike-btn-icon">🏍</span>
+          <span class="bike-btn-text">
+            <span id="bike-btn-label" class="bike-btn-label">BIKE</span>
+            <span id="bike-btn-state" class="bike-btn-state">READY [B]</span>
+          </span>
+          <span class="bike-btn-bar-bg"><span id="bike-btn-bar" class="bike-btn-bar-fill"></span></span>
+        </button>
+
+        <button id="btn-car" class="bike-ability-btn car-ability-btn" type="button" title="Highway Car Boost (C)" aria-label="Activate Highway Car Boost">
+          <span class="bike-btn-icon">🚗</span>
+          <span class="bike-btn-text">
+            <span class="bike-btn-label">CAR</span>
+            <span id="car-btn-state" class="bike-btn-state">READY [C]</span>
+          </span>
+          <span class="bike-btn-bar-bg"><span id="car-btn-bar" class="bike-btn-bar-fill car-fill"></span></span>
+        </button>
+      </div>
+
+      <!-- Mobile Touch Controls -->
+      <div class="mobile-controls" id="mobile-controls">
+        <div class="touch-hint-row">
+          <button id="tc-left" class="touch-btn" type="button" aria-label="Move Left">◀</button>
+          <button id="tc-jump" class="touch-btn" type="button" aria-label="Jump">▲</button>
+          <button id="tc-slide" class="touch-btn" type="button" aria-label="Slide">▼</button>
+          <button id="tc-right" class="touch-btn" type="button" aria-label="Move Right">▶</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Menu / Title Screen -->
+    <div id="menu-screen" class="overlay-screen">
+      <div class="menu-card">
+        <div class="menu-ornament">✦ &nbsp; 28 STATES • 4 VEHICLES • ALL INDIA &nbsp; ✦</div>
+        <h1 class="game-title">DAILY RUN:<br /><span>ENDLESS JOURNEY</span></h1>
+        <p class="game-tagline">Journey across all 28 Indian states — unlock monuments, ride Motorcycles, Scooties, Cars &amp; Bullock Carts, and unleash Combination!</p>
+        <div class="creator-credit">Created by <strong>Chandan Kushwaha</strong></div>
+
+        <!-- Currently Selected State & Location Pill -->
+        <button id="btn-selected-state" class="state-pill-btn" type="button">
+          <span id="menu-state-label">📍 Rajasthan — Hawa Mahal (Jaipur)</span>
+          <span class="state-change-tag">CHANGE ▾</span>
+        </button>
+
+        <!-- Saved High Scores -->
+        <div class="menu-records">
+          <div class="record-box">
+            <span class="micro-label">BEST SCORE</span>
+            <strong id="menu-best-score">0</strong>
+          </div>
+          <div class="record-box">
+            <span class="micro-label">BEST DIST</span>
+            <strong id="menu-best-dist">0m</strong>
+          </div>
+          <div class="record-box">
+            <span class="micro-label">COINS BANK</span>
+            <strong id="menu-total-coins">₹0</strong>
+          </div>
+        </div>
+
+        <button id="btn-play" class="primary-btn" type="button">
+          <span>START JOURNEY</span>
+          <span class="btn-arrow">→</span>
+        </button>
+
+        <!-- Complete Navigation Menu -->
+        <div class="nav-grid">
+          <button id="btn-nav-chars" class="nav-tile" type="button">🏃<span>Characters</span></button>
+          <button id="btn-nav-states" class="nav-tile" type="button">🗺<span>28 States</span></button>
+          <button id="btn-nav-shop" class="nav-tile" type="button">🛍<span>Shop &amp; Skins</span></button>
+          <button id="btn-nav-ach" class="nav-tile" type="button">🏆<span>Achievements</span></button>
+          <button id="btn-nav-settings" class="nav-tile" type="button">⚙<span>Settings</span></button>
+          <button id="btn-nav-exit" class="nav-tile" type="button">ℹ<span>Credits / Exit</span></button>
+        </div>
+
+        <div class="controls-hint">
+          <span><kbd>←</kbd><kbd>→</kbd> Lane</span>
+          <span><kbd>↑</kbd>/<kbd>Space</kbd> Jump</span>
+          <span><kbd>↓</kbd> Slide</span>
+          <span><kbd>E</kbd> Combination</span>
+          <span><kbd>B</kbd> Bike</span>
+          <span><kbd>T</kbd> Day/Night</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Shop / Characters / Costumes / Vehicle Skins / Landmarks Overlay -->
+    <div id="collection-screen" class="overlay-screen hidden">
+      <div class="collection-card">
+        <div class="collection-header">
+          <div>
+            <div class="menu-ornament">HERITAGE GARAGE &amp; SHOP</div>
+            <h2 class="dialog-title" style="margin-bottom:0">Collection</h2>
+          </div>
+          <div class="collection-header-right">
+            <div class="glass-pill stat-pill coin-pill">
+              <span class="coin-icon">₹</span>
+              <span id="col-coins" class="stat-val">0</span>
+            </div>
+            <button id="btn-close-collection" class="icon-btn" type="button" aria-label="Close">✕</button>
+          </div>
+        </div>
+
+        <div class="col-tabs col-tabs-5" role="tablist">
+          <button class="col-tab active" data-tab="runners" type="button">Characters</button>
+          <button class="col-tab" data-tab="costumes" type="button">Costumes</button>
+          <button class="col-tab" data-tab="bikes" type="button">Vehicle Skins</button>
+          <button class="col-tab" data-tab="landmarks" type="button">Landmarks</button>
+        </div>
+
+        <!-- Hidden Photo File Input for Personal Character ₹19 Slot -->
+        <input id="personal-photo-input" type="file" accept="image/*" class="hidden" />
+
+        <div id="collection-grid" class="col-grid"></div>
+      </div>
+    </div>
+
+    <!-- All 28 Indian States & Famous Locations Picker -->
+    <div id="states-screen" class="overlay-screen hidden">
+      <div class="collection-card">
+        <div class="collection-header">
+          <div>
+            <div class="menu-ornament">BHARAT DARSHAN • 28 STATES</div>
+            <h2 class="dialog-title" style="margin-bottom:0">Choose State &amp; Location</h2>
+          </div>
+          <button id="btn-close-states" class="icon-btn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div id="states-grid" class="states-grid"></div>
+      </div>
+    </div>
+
+    <!-- Achievements Overlay -->
+    <div id="achievements-screen" class="overlay-screen hidden">
+      <div class="collection-card">
+        <div class="collection-header">
+          <div>
+            <div class="menu-ornament">JOURNEY MILESTONES</div>
+            <h2 class="dialog-title" style="margin-bottom:0">Achievements</h2>
+          </div>
+          <button id="btn-close-ach" class="icon-btn" type="button" aria-label="Close">✕</button>
+        </div>
+        <div id="ach-grid" class="col-grid"></div>
+      </div>
+    </div>
+
+    <!-- Settings Overlay -->
+    <div id="settings-screen" class="overlay-screen hidden">
+      <div class="dialog-card">
+        <div class="menu-ornament">SETTINGS</div>
+        <h2 class="dialog-title">Game Preferences</h2>
+        <div class="settings-list">
+          <button id="set-sfx" class="setting-row" type="button">
+            <span>Sound Effects</span><strong id="set-sfx-val">ON</strong>
+          </button>
+          <button id="set-music" class="setting-row" type="button">
+            <span>Background Music</span><strong id="set-music-val">ON</strong>
+          </button>
+          <button id="set-time" class="setting-row" type="button">
+            <span>Day / Night Mode</span><strong id="set-time-val">AUTO</strong>
+          </button>
+          <button id="set-gfx" class="setting-row" type="button">
+            <span>Graphics Quality</span><strong id="set-gfx-val">HIGH</strong>
+          </button>
+          <button id="set-reset" class="setting-row danger" type="button">
+            <span>Reset Saved Progress</span><strong>RESET</strong>
+          </button>
+        </div>
+        <button id="btn-close-settings" class="primary-btn" type="button">DONE</button>
+      </div>
+    </div>
+
+    <!-- Honest Sandbox / Demo Checkout Modal for ₹19 Personal Avatar & ₹9 Vehicle Skin Pack -->
+    <div id="payment-screen" class="overlay-screen hidden">
+      <div class="dialog-card">
+        <div class="menu-ornament">OFFICIAL STORE • SANDBOX PREVIEW</div>
+        <h2 id="pay-title" class="dialog-title">Unlock Premium Item</h2>
+        <p id="pay-desc" class="game-tagline"></p>
+        <div class="pay-notice">
+          <strong>Demo Checkout Mode:</strong> No real money is charged here. Live ₹9 / ₹19 payments to your authorized merchant account require connecting an official payment gateway backend (Razorpay / Stripe / Google Play Billing) with server-side signature verification.
+        </div>
+        <div class="dialog-actions">
+          <button id="btn-confirm-demo-pay" class="primary-btn" type="button">SIMULATE TEST UNLOCK</button>
+          <button id="btn-cancel-pay" class="ghost-btn" type="button">CANCEL</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Credits / Exit Info Screen -->
+    <div id="credits-screen" class="overlay-screen hidden">
+      <div class="dialog-card">
+        <div class="menu-ornament">CREDITS &amp; PLATFORM INFO</div>
+        <h2 class="dialog-title">Daily Run: Endless Journey</h2>
+        <p class="game-tagline">Designed &amp; conceptualized by <strong>Chandan Kushwaha</strong>. Playable on Windows PC (Keyboard) &amp; Android Mobile Browsers (Touch Swipes). Ready for Android/Windows packaging via Capacitor or Electron.</p>
+        <div class="dialog-actions">
+          <button id="btn-close-credits" class="primary-btn" type="button">BACK TO MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Screen -->
+    <div id="pause-screen" class="overlay-screen hidden">
+      <div class="dialog-card">
+        <div class="menu-ornament">PAUSED</div>
+        <h2 class="dialog-title">Catch Your Breath</h2>
+        <div class="dialog-actions">
+          <button id="btn-resume" class="primary-btn" type="button">RESUME</button>
+          <button id="btn-restart-pause" class="secondary-btn" type="button">RESTART</button>
+          <button id="btn-menu-pause" class="ghost-btn" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div id="gameover-screen" class="overlay-screen hidden">
+      <div class="dialog-card gameover-card">
+        <div id="new-best-badge" class="new-best-badge hidden">★ NEW PERSONAL BEST ★</div>
+        <div class="menu-ornament">JOURNEY COMPLETE</div>
+        <h2 id="gameover-zone" class="dialog-title">Stopped in Rajasthan</h2>
+
+        <div class="summary-grid">
+          <div class="summary-box highlight">
+            <span class="micro-label">SCORE</span>
+            <strong id="go-score">0</strong>
+          </div>
+          <div class="summary-box">
+            <span class="micro-label">DISTANCE</span>
+            <strong id="go-distance">0m</strong>
+          </div>
+          <div class="summary-box">
+            <span class="micro-label">COINS</span>
+            <strong id="go-coins">₹0</strong>
+          </div>
+          <div class="summary-box">
+            <span class="micro-label">SMASHED</span>
+            <strong id="go-smashed">0</strong>
+          </div>
+        </div>
+
+        <div class="go-records-line">
+          <span>Best: <strong id="go-best-score">0</strong></span>
+          <span>•</span>
+          <span>Best Dist: <strong id="go-best-dist">0m</strong></span>
+          <span>•</span>
+          <span>Bank: <strong id="go-total-coins">₹0</strong></span>
+        </div>
+
+        <div class="dialog-actions">
+          <button id="btn-retry" class="primary-btn" type="button">
+            <span>RUN AGAIN</span>
+            <span class="btn-arrow">↻</span>
+          </button>
+          <button id="btn-menu" class="ghost-btn" type="button">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./main.js?v=theme4"></script>
+</body>
+</html>
